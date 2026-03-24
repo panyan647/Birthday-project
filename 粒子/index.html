@@ -1,0 +1,1734 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>✨Happy Birthday 薄荷糖</title>
+    <style>
+                :root {
+            --primary: #86868b;          /* 苹果中性灰 */
+            --accent: #f5ac18;           /* Apple Blue */
+            --text-primary: #f5f5f7;     /* 浅色文本 */
+            --text-secondary: #86868b;   /* 次要文本 */
+            --surface: rgba(255, 255, 255, 0.08);
+            --border: rgba(255, 255, 255, 0.12);
+            --shadow: rgba(0, 0, 0, 0.3);
+            --sound-enabled: true;       /* 音效开关标识 */
+        
+}
+        
+        body { 
+            margin: 0; 
+            overflow: hidden; 
+            background: 
+                radial-gradient(circle at 20% 50%, rgba(189, 0, 255, 0.08) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(0, 245, 255, 0.06) 0%, transparent 50%),
+                #050510;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+        }
+        #container { 
+            position: absolute; 
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%; 
+            z-index: 1;
+        }
+        
+        /* ===== Z-INDEX层级规范 =====
+         * 100: 顶部状态栏(最高)
+         * 70:  历史记录面板
+         * 60:  底部菜单栏
+         * 50:  右下角预览窗
+         * 1:   粒子容器
+         */
+        
+        /* 状态指示器 - 固定在顶部，最高优先级 */
+        #ui-layer {
+            position: fixed;
+            top: 20px;
+            left: 0;
+            width: 100%;
+            text-align: center;
+            color: white;
+            z-index: 100;
+            pointer-events: none;
+        }
+       #status-box {
+    background: var(--surface);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    display: inline-block; 
+    padding: 10px 24px; 
+    border-radius: 980px;  /* 胶囊形状，类似iOS Dynamic Island */
+    border: 1px solid var(--border);
+    box-shadow: 0 4px 24px var(--shadow);
+    pointer-events: auto;
+}
+        #gesture-state { 
+    font-size: 15px; 
+    color: var(--text-primary); 
+    font-weight: 400; 
+    margin-top: 4px;
+    letter-spacing: -0.01em;  /* 负字距，更像苹果排版 */
+    text-shadow: none;  /* 移除所有光晕 */
+    animation: none;  /* 移除持续动画 */
+}
+
+        @keyframes pulse-glow {
+            0%, 100% { 
+                text-shadow: 0 0 12px rgba(0, 245, 255, 0.5);
+                opacity: 1;
+            }
+            50% { 
+                text-shadow: 0 0 22px rgba(0, 245, 255, 0.8);
+                opacity: 0.9;
+            }
+        }
+
+        /* 隐藏原始视频 */
+        #input-video { 
+            position: absolute; 
+            visibility: hidden; 
+            width: 100px; 
+            height: 100px; 
+        }
+
+        /* 右下角预览窗 - 固定位置，在菜单栏上方 */
+       #output-canvas {
+    position: fixed;
+    bottom: calc(64px + 20px + 20px);
+    right: 20px;
+    width: 120px;
+    height: 90px;
+    border: 1px solid var(--border);  /* 柔和边框 */
+    border-radius: 10px; 
+    z-index: 50; 
+    transform: scaleX(-1);
+    box-shadow: 0 8px 32px var(--shadow);  /* 单层阴影 */
+}/* 预览窗显隐控制按钮 */
+#camera-toggle {
+    padding: 8px 18px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-primary);
+    border-radius: 980px;
+    cursor: pointer;
+    font-weight: 400;
+    font-size: 13px;
+    letter-spacing: -0.01em;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    box-shadow: none;
+    text-shadow: none;
+}
+
+#camera-toggle:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.2);
+    box-shadow: 0 2px 8px var(--shadow);
+}
+
+#camera-toggle:active {
+    transform: scale(0.98);
+}
+
+#camera-toggle.hidden {
+    background: rgba(255, 59, 48, 0.12);
+    border-color: rgba(255, 59, 48, 0.3);
+    color: #ff453a;
+}
+
+/* 预览窗隐藏状态的动画 */
+#output-canvas.hidden {
+    opacity: 0;
+    transform: scaleX(-1) scale(0.9);
+    pointer-events: none;
+}
+/* ===== 底部菜单栏 - 胶囊悬浮栏（优化版）===== */
+#bottom-menu {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(45, 44, 44, 0.021);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 60;
+    border-radius: 980px;
+    border: 1px solid var(--border);
+    box-shadow: 0 8px 32px var(--shadow);
+    box-sizing: border-box;
+    cursor: pointer;
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    overflow: hidden;
+}
+
+/* 收缩状态（默认） */
+#bottom-menu {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    padding: 0;
+}
+
+/* 展开状态（Hover或.expanded） */
+#bottom-menu:hover,
+#bottom-menu.expanded {
+    width: auto;
+    min-width: 420px;
+    max-width: calc(100vw - 40px);
+    height: 72px;
+    padding: 0 36px;
+    gap: 24px;
+    overflow: visible;
+}
+
+/* 菜单图标（收缩时显示） */
+.menu-trigger-icon {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.3s ease;
+    pointer-events: none;
+}
+
+.menu-trigger-icon img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+/* 展开时隐藏图标 */
+#bottom-menu:hover .menu-trigger-icon,
+#bottom-menu.expanded .menu-trigger-icon {
+    opacity: 0;
+}
+
+/* 菜单项基础样式 */
+.menu-item {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    color: white;
+    font-size: 14px;
+    flex-shrink: 1;
+    min-width: 0;
+}
+
+/* 图片预览 */
+#image-preview {
+    width: 56px;
+    height: 56px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    overflow: hidden;
+    display: none;
+    box-shadow: 0 4px 16px var(--shadow);
+    flex-shrink: 0;
+    margin: 0 12px;
+}
+
+/* 上传信息 */
+#upload-info {
+    font-size: 14px;
+    color: var(--text-secondary);
+    text-align: center;
+    min-width: 0;
+    max-width: 200px;
+    transition: color 0.2s ease;
+    flex-shrink: 1;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* 按钮样式 */
+#upload-btn, #history-btn {
+    padding: 10px 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-primary);
+    border-radius: 980px;
+    cursor: pointer;
+    font-weight: 400;
+    font-size: 14px;
+    letter-spacing: -0.01em;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    pointer-events: auto;
+    position: relative;
+    overflow: hidden;
+    box-shadow: none;
+    text-shadow: none;
+}
+
+#upload-btn::before, #history-btn::before {
+    display: none;
+}
+
+#upload-btn:hover, #history-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.2);
+    box-shadow: 0 2px 8px var(--shadow);
+}
+
+#upload-btn:active, #history-btn:active {
+    background: rgba(255, 255, 255, 0.15);
+    transform: scale(0.98);
+}
+
+/* 收缩时隐藏菜单项 */
+#bottom-menu .menu-item,
+#bottom-menu #image-preview,
+#bottom-menu #upload-info {
+    opacity: 0;
+    transform: translateX(20px);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition-delay: 0s;
+}
+
+/* 展开时显示菜单项（带延迟动画） */
+#bottom-menu:hover .menu-item,
+#bottom-menu.expanded .menu-item {
+    opacity: 1;
+    transform: translateX(0);
+    transition-delay: 0.1s;
+}
+
+#bottom-menu:hover #image-preview,
+#bottom-menu.expanded #image-preview {
+    opacity: 1;
+    transform: translateX(0);
+    transition-delay: 0.15s;
+}
+
+#bottom-menu:hover #upload-info,
+#bottom-menu.expanded #upload-info {
+    opacity: 1;
+    transform: translateX(0);
+    transition-delay: 0.2s;
+}
+
+/* 收缩时禁用按钮点击 */
+#bottom-menu:not(:hover):not(.expanded) button {
+    pointer-events: none;
+}
+
+        
+    
+
+   
+
+        #image-preview img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        #upload-input { 
+            display: none; 
+        }
+        
+    
+
+        /* ===== 按钮样式 - 赛博朋克风格 ===== */
+        
+        
+/* 移除伪元素光效 */
+#upload-btn::before, #history-btn::before {
+    display: none;
+}
+
+/* Hover仅轻微变亮 */
+#upload-btn:hover, #history-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.2);
+    box-shadow: 0 2px 8px var(--shadow);
+    transform: none;  /* 移除位移 */
+}
+
+#upload-btn:active, #history-btn:active {
+    background: rgba(255, 255, 255, 0.15);
+    transform: scale(0.98);
+        }
+        
+        #delete-btn {
+    padding: 8px 18px; 
+    background: rgba(255, 59, 48, 0.12);  /* Apple Red */
+    border: 1px solid rgba(255, 59, 48, 0.3);
+    color: #ff453a; 
+    border-radius: 980px; 
+    cursor: pointer; 
+    font-weight: 400;
+            font-size: 13px;
+    letter-spacing: -0.01em;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); 
+    pointer-events: auto; 
+    display: none;
+    box-shadow: none;
+    text-shadow: none;
+}
+
+#delete-btn:hover {
+    background: rgba(255, 59, 48, 0.2);
+    border-color: rgba(255, 59, 48, 0.4);
+    box-shadow: 0 2px 8px rgba(255, 59, 48, 0.2);
+    transform: none;
+}
+
+        #delete-btn:active {
+            transform: translateY(0) scale(0.98);
+        }
+
+        /* ===== 历史记录面板 - 最高层级，动态定位 ===== */
+       #history-panel {
+    position: fixed;
+    bottom: calc(100px + 10px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(30, 30, 30, 0.95);  /* 深灰色，非纯黑 */
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    z-index: 70;
+    display: none;
+    max-width: min(420px, calc(100vw - 40px));
+    max-height: min(340px, calc(100vh - 100px - 80px));
+    overflow-y: auto;
+    box-shadow: 0 32px 80px rgba(0, 0, 0, 0.6);  /* 单层柔和阴影 */
+}
+
+        /* 自定义滚动条 */
+        #history-panel::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        #history-panel::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 3px;
+        }
+
+        #history-panel::-webkit-scrollbar-thumb {
+            background: rgba(175, 175, 175, 0.3);
+            border-radius: 3px;
+        }
+
+        #history-panel::-webkit-scrollbar-thumb:hover {
+            background: rgba(177, 177, 177, 0.5);
+        }
+
+        #history-panel h3 {
+            margin: 0 0 14px 0; 
+            color: #d7d7d7; 
+            font-size: 15px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            text-shadow: 0 0 10px rgba(192, 192, 192, 0.5);
+        }
+
+        .history-header {
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center;
+            margin-bottom: 14px; 
+            padding-bottom: 12px; 
+            border-bottom: 1px solid rgba(100, 200, 255, 0.15);
+        }
+
+        .history-clear-btn {
+            font-size: 11px; 
+            padding: 5px 10px; 
+            background: rgba(255, 59, 48, 0.12);
+            border: 1px solid rgba(255, 59, 48, 0.3); 
+            color: #ff453a; 
+            border-radius: 6px; 
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 500;
+            letter-spacing: 0.3px;
+        }
+
+        .history-clear-btn:hover {
+            background: rgba(255, 0, 0, 0.18);
+            border-color: var(--neon-pink);
+            box-shadow: 0 0 15px rgba(255, 0, 0, 0.199);
+        }
+
+        #history-list {
+            padding: 0;
+            list-style: none;
+        }
+
+        .history-item {
+    display: flex; 
+    align-items: center; 
+    justify-content: space-between;
+    gap: 12px; 
+    padding: 12px; 
+    background: var(--surface); 
+    border: 1px solid transparent;
+    border-radius: 12px; 
+    margin-bottom: 8px; 
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.history-item:hover {
+    background: rgba(255, 255, 255, 0.1); 
+    border-color: var(--border);
+    transform: none;  /* 移除外扩动画 */
+    box-shadow: 0 2px 12px var(--shadow);
+}
+
+        .history-item-preview {
+            width: 44px; 
+            height: 44px; 
+            border-radius: 8px; 
+            overflow: hidden;
+            border: 1px solid rgba(100, 200, 255, 0.35);
+            flex-shrink: 0;
+        }
+
+        .history-item-preview img {
+            width: 100%; 
+            height: 100%; 
+            object-fit: cover;
+        }
+
+        .history-item-info {
+            flex: 1; 
+            font-size: 12px; 
+            color: #9ca3af;
+            line-height: 1.4;
+        }
+
+        .history-item-info div:first-child {
+            color: #d1d5db;
+            font-weight: 500;
+            margin-bottom: 3px;
+        }
+
+        .history-item-delete {
+            width: 26px; 
+            height: 26px; 
+            background: rgba(255, 59, 48, 0.12); 
+            border: 1px solid rgba(255, 59, 48, 0.3); 
+            border-radius: 6px; 
+            color: #ff453a; 
+            cursor: pointer; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center;
+            font-size: 13px; 
+            transition: all 0.3s ease;
+            flex-shrink: 0;
+        }
+
+        .history-item-delete:hover {
+            background: rgba(255, 0, 0, 0.2);
+            border-color: var(--neon-pink);
+            box-shadow: 0 0 12px rgba(255, 0, 0, 0.4);
+            transform: scale(1.05);
+        }
+
+        #history-empty {
+            color: #6b7280; 
+            font-size: 13px; 
+            text-align: center; 
+            padding: 24px 10px;
+        }
+
+        /* ===== Toast弹窗通知 ===== */
+        #toast-container {
+            position: fixed;
+            top: 80px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-20px);
+            z-index: 1000;
+            pointer-events: none;
+            opacity: 0;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        #toast-container.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .toast-message {
+    background: rgba(30, 30, 30, 0.95);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    padding: 12px 24px;
+    border-radius: 980px;  /* 胶囊形 */
+    border: 1px solid var(--border);
+    box-shadow: 0 8px 32px var(--shadow);
+    color: var(--text-primary);
+    font-size: 14px;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    text-shadow: none;
+    pointer-events: auto;
+        /* 红色警告样式 */
+    .toast-message.error {
+        background: rgba(255, 59, 48, 0.15);  /* Apple Red背景 */
+        border-color: rgba(255, 59, 48, 0.4);
+        color: #ff453a;  /* 醒目的红色文字 */
+        font-weight: 500;
+    }
+}
+
+                    /* ===== 响应式适配规则 ===== */
+                
+                /* 小屏幕适配 - 手机横屏和小平板 */
+                @media (max-width: 768px) {
+            
+                        #bottom-menu {
+                min-width: calc(100vw - 30px);
+                height: 68px;  /* 从60px增加 */
+                gap: 16px;  /* 从12px增加 */
+                padding: 0 20px;  /* 从 16px 增加 */
+            }
+                    
+                    #upload-btn,
+                    #history-btn {
+                        padding: 8px 16px;
+                        font-size: 12px;
+                    }
+                    
+                    #image-preview {
+                        width: 50px;
+                        height: 50px;
+                    }
+                    
+                    #output-canvas {
+                        width: 160px;
+                        height: 120px;
+                        bottom: calc(72px + 20px + 15px);  /* 从 64px 改为72px */
+                        right: 15px;
+                    }
+                    
+                    #history-panel {
+                        bottom: calc(64px + 20px + 10px);
+                        max-width: calc(100vw - 30px);
+                        max-height: calc(100vh - 64px - 20px - 60px);
+                        padding: 14px;
+                    }
+                    
+                    #status-box {
+                        padding: 10px 20px;
+                    }
+                
+                    #gesture-state {
+                        font-size: 16px;
+                    }
+
+            #upload-info {
+        min-width: 0;
+        max-width: 150px;
+        flex-shrink: 1;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+                    }
+                    
+    .menu-item {
+        flex-shrink: 1;
+        min-width: 0;
+    }
+                    }
+                    
+        /* 超小屏幕进一步优化 - 手机竖屏 */
+        @media (max-width: 480px) {
+            #bottom-menu {
+                min-width: calc(100vw - 20px);
+                height: auto;
+                min-height: 56px;
+                padding: 12px 16px;
+                        gap: 10px;
+                    }
+                    
+                    .menu-item {
+                        flex-wrap: wrap;
+                        justify-content: center;
+                    }
+                    
+                    #upload-info {
+                        width: 100%;
+                        min-width: auto;
+                        margin-top: 5px;
+                    }
+                    
+                    #output-canvas {
+                        width: 140px;
+                        height: 105px;
+                bottom: calc(56px + 20px + 15px);
+                        right: 10px;
+                    }
+                    
+                    #history-panel {
+                bottom: calc(56px + 20px + 10px);
+                        max-width: calc(100vw - 20px);
+                max-height: calc(100vh - 56px - 20px - 50px);
+                        padding: 12px;
+                    }
+                
+                    .history-item-preview {
+                        width: 36px;
+                        height: 36px;
+                    }
+                }
+                
+                /* 极小屏幕 */
+                @media (max-width: 360px) {
+            #bottom-menu {
+                min-height: 90px;
+                    }
+                
+                    #upload-btn,
+                    #history-btn {
+                        padding: 6px 12px;
+                font-size: 11px;
+                    }
+                
+                    #output-canvas {
+                        width: 120px;
+                        height: 90px;
+                bottom: calc(90px + 10px);
+                        right: 8px;
+                    }
+                }
+        
+
+        /* 极小屏幕 */
+      
+                
+        /* ===== 苹果风格淡入动画 ===== */
+        @keyframes apple-fade-in {
+            0% { 
+                opacity: 0; 
+                transform: translateY(5px);
+            }
+            100% { 
+                opacity: 1; 
+                transform: translateY(0);
+            }
+        }
+        
+        /* ===== 音乐控制按钮 - 苹果风格带音波 ===== */
+#music-toggle {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--surface);
+    backdrop-filter: blur(16px) saturate(180%);
+    -webkit-backdrop-filter: blur(16px) saturate(180%);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 0 4px 16px var(--shadow);
+    overflow: visible;
+}
+
+#music-toggle svg {
+    color: var(--text-primary);
+    transition: opacity 0.2s ease;
+}
+
+#music-toggle:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.2);
+    box-shadow: 0 6px 20px var(--shadow);
+    transform: scale(1.03);
+}
+
+#music-toggle:active {
+    transform: scale(0.97);
+}
+
+/* ===== 音波动画 ===== */
+.music-wave {
+    display: none;
+    align-items: center;
+    gap: 3px;
+    height: 20px;
+}
+
+.music-wave span {
+    width: 3px;
+    height: 12px;
+    background: var(--accent);
+    border-radius: 2px;
+    animation: wave 0.8s ease-in-out infinite;
+    animation-play-state: running;
+}
+
+.music-wave span:nth-child(1) {
+    animation-delay: 0s;
+}
+
+.music-wave span:nth-child(2) {
+    animation-delay: 0.1s;
+    height: 16px;
+}
+
+.music-wave span:nth-child(3) {
+    animation-delay: 0.2s;
+    height: 20px;
+}
+
+.music-wave span:nth-child(4) {
+    animation-delay: 0.3s;
+    height: 16px;
+}
+
+.music-wave span:nth-child(5) {
+    animation-delay: 0.4s;
+    height: 12px;
+}
+
+@keyframes wave {
+    0%, 100% {
+        transform: scaleY(0.5);
+        opacity: 0.5;
+    }
+    50% {
+        transform: scaleY(1);
+        opacity: 1;
+    }
+}
+
+/* 播放状态 - 显示音波，隐藏图标 */
+#music-toggle.playing .icon-play {
+    display: none;
+}
+
+#music-toggle.playing .music-wave {
+    display: flex;
+}
+
+/* 暂停状态 - 显示图标，隐藏音波 */
+#music-toggle:not(.playing) .icon-play {
+    display: block;
+}
+
+#music-toggle:not(.playing) .music-wave {
+    display: none;
+}
+        
+        @keyframes music-pulse {
+            0%, 100% {
+                box-shadow: 
+                    0 0 15px rgba(0, 245, 255, 0.2),
+                    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            }
+            50% {
+                box-shadow: 
+                    0 0 25px rgba(0, 245, 255, 0.5),
+                    0 0 50px rgba(0, 245, 255, 0.3);
+            }
+        }
+
+        
+    
+        /* 自定义图标样式 */
+    
+    
+        .menu-trigger-icon img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        filter: none; /* 不移除颜色 */
+        opacity: 1;
+    }
+    
+    
+    
+    /* 展开时隐藏图标 */
+    #bottom-menu:hover .menu-trigger-icon,
+    #bottom-menu.expanded .menu-trigger-icon {
+        opacity: 0;
+        pointer-events: none;
+    }
+    
+    /* 展开时隐藏伪元素装饰（如果有的话） */
+    #bottom-menu:hover::before,
+    #bottom-menu:hover::after,
+    #bottom-menu.expanded::before,
+    #bottom-menu.expanded::after {
+        opacity: 0;
+    }
+    
+    /* 菜单项在收缩时隐藏 */
+    #bottom-menu .menu-item,
+    #bottom-menu #image-preview,
+    #bottom-menu #upload-info {
+        opacity: 0;
+        transform: translateX(20px);
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        transition-delay: 0s;
+    }
+    
+    /* 展开时显示菜单项 */
+    #bottom-menu:hover .menu-item,
+    #bottom-menu.expanded .menu-item {
+        opacity: 1;
+        transform: translateX(0);
+        transition-delay: 0.1s;
+    }
+    
+    #bottom-menu:hover #image-preview,
+    #bottom-menu.expanded #image-preview {
+        opacity: 1;
+        transform: translateX(0);
+        transition-delay: 0.15s;
+    }
+    
+    #bottom-menu:hover #upload-info,
+    #bottom-menu.expanded #upload-info {
+        opacity: 1;
+        transform: translateX(0);
+        transition-delay: 0.2s;
+    }
+    
+    /* 按钮在收缩时禁用点击 */
+    #bottom-menu:not(:hover):not(.expanded) button {
+        pointer-events: none;
+    }
+    </style>
+</head>
+<body>
+
+    <div id="ui-layer">
+        <div id="status-box">
+            <div id="gesture-state">等待摄像头权限</div>
+        </div>
+    </div>
+    
+    <!-- Toast弹窗容器 -->
+    <div id="toast-container">
+        <div id="toast-message" class="toast-message"></div>
+    </div>
+    
+    <!-- 背景音乐播放器 -->
+    <audio id="bg-music" preload="auto">
+        <source src="music.mp3" type="audio/mpeg">
+    </audio>
+    
+    <!-- 音乐控制按钮 -->
+<button id="music-toggle" title="播放音乐" aria-label="播放音乐">
+    <svg class="icon-play" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M8 5v14l11-7z"/>
+    </svg>
+    <div class="music-wave">
+        <span></span>
+        <span></span>
+        <span></span>
+        <span></span>
+        <span></span>
+    </div>
+</button>
+    <!-- 播放图标 -->
+    <svg class="icon-play" viewBox="0 0 24 24" fill="currentColor" width="20" height="20">
+        <path d="M8 5v14l11-7z"/>
+    </svg>
+    <!-- 音波动画容器（播放时显示） -->
+    <div class="music-wave">
+        <span></span>
+        <span></span>
+        <span></span>
+        <span></span>
+        <span></span>
+    </div>
+</button>
+    
+    <video id="input-video" playsinline></video>
+    <canvas id="output-canvas"></canvas>
+    <div id="container"></div>
+
+    <!-- 底部菜单栏 -->
+    <div id="bottom-menu">
+        <!-- 收缩状态显示的图标 -->
+    <div class="menu-trigger-icon">
+        <img src="icon.png">
+        </img>
+    </div>
+            <div class="menu-item">
+                <button id="upload-btn">上传</button>
+                <button id="history-btn">历史</button>
+            <!-- 新增：镜头开关按钮 -->
+                <button id="camera-toggle" title="切换预览窗">
+                    <svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16">
+                        <path d="M12 15a3 3 0 100-6 3 3 0 000 6z"/>
+                        <path fill-rule="evenodd" clip-rule="evenodd" d="M1.393 6.116C.63 5.302.63 4.013 1.393 3.199 2.157 2.385 3.395 2.385 4.158 3.199l1.496 1.595A19.745 19.745 0 0112 3c2.228 0 4.342.367 6.346 1.794l1.496-1.595c.763-.814 2.001-.814 2.765 0 .763.814.763 2.103 0 2.917l-3.19 3.405A19.745 19.745 0 0112 21c-2.228 0-4.342-.367-6.346-1.794l-1.496 1.595c-.763.814-2.001.814-2.765 0-.763-.814-.763-2.103 0-2.917l3.19-3.405A19.745 19.745 0 0112 3c-2.228 0-4.342.367-6.346 1.794l-1.496-1.595zM12 18a6 6 0 100-12 6 6 0 000 12z"/>
+                    </svg>
+                </button>
+                
+                <input type="file" id="upload-input" accept="image/*">
+            </div>
+    
+            <div id="image-preview">
+                <img id="preview-img">
+            </div>
+            <div id="upload-info">准备就绪</div>
+        </div>
+
+    <!-- 历史记录面板 -->
+    <div id="history-panel">
+        <div class="history-header">
+            <h3 style="margin: 0;">历史(最多存储10MB)</h3>
+            <button class="history-clear-btn" id="history-clear-all">清空全部</button>
+        </div>
+        <div id="history-list"></div>
+        <div id="history-empty" style="display: none;">暂无历史记录</div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+    <script>
+        const videoElement = document.getElementById('input-video');
+        const canvasElement = document.getElementById('output-canvas');
+        const canvasCtx = canvasElement.getContext('2d');
+        const gestureText = document.getElementById('gesture-state');
+        const loadingText = document.getElementById('loading-info');
+        const uploadBtn = document.getElementById('upload-btn');
+        const uploadInput = document.getElementById('upload-input');
+        const uploadInfo = document.getElementById('upload-info');
+        const imagePreview = document.getElementById('image-preview');
+        const previewImg = document.getElementById('preview-img');
+        // 预览图加载错误处理
+        previewImg.onerror = () => {
+            showToast("图片加载失败", 3000, true);
+            imagePreview.style.display = 'none';
+            previewImg.src = '';
+        };        
+        const historyBtn = document.getElementById('history-btn');
+        const historyPanel = document.getElementById('history-panel');
+        const historyList = document.getElementById('history-list');
+        const historyEmpty = document.getElementById('history-empty');
+        const historyClearAllBtn = document.getElementById('history-clear-all');
+        const musicToggle = document.getElementById('music-toggle');
+        const bgMusic = document.getElementById('bg-music');
+        let isMusicPlaying = false;
+        let musicInitialized = false;
+
+        // Toast弹窗提示函数
+                function showToast(message, duration = 4000, isError = false) {
+            const toastContainer = document.getElementById('toast-container');
+            const toastMessage = document.getElementById('toast-message');
+            
+            if (!toastContainer || !toastMessage) return;
+            
+            toastMessage.textContent = message;
+            
+            // 根据错误类型设置样式
+            if (isError) {
+                toastMessage.classList.add('error');
+            } else {
+                toastMessage.classList.remove('error');
+            }
+            
+            toastContainer.classList.add('show');
+            
+            setTimeout(() => {
+                toastContainer.classList.remove('show');
+            }, duration);
+        }
+
+        let scene, camera, renderer, particles, geometry;
+        let isAssembled = false;
+        let particleCount = 0;
+        let imageURL = 'image.png';
+        let isCustomImage = false;
+        const MAX_HISTORY = Infinity; // 无限历史记录，支持无限滚动
+        const DEFAULT_IMAGE_ID = 'default-image'; // 默认图片标记
+
+        /**
+         * 1. Three.js 场景构建
+         */
+        function initThree() {
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 1, 10000);
+            camera.position.z = 800;
+
+            renderer = new THREE.WebGLRenderer({ antialias: false });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(1);
+
+            document.getElementById('container').appendChild(renderer.domElement);
+
+            // 初始化历史记录，添加默认图片
+            initDefaultImageHistory();
+            loadImageAndCreateParticles(imageURL);
+            window.addEventListener('resize', onWindowResize);
+            
+            // 尝试自动播放音乐
+setTimeout(() => {
+    playMusicFromStart();
+}, 500);
+
+// 如果自动播放被阻止，等待用户首次交互后再试
+document.addEventListener('click', function onFirstClick() {
+    if (!isMusicPlaying && !musicInitialized) {
+        playMusicFromStart();
+    }
+    document.removeEventListener('click', onFirstClick);
+}, { once: true });
+        }
+                // ===== 镜头预览窗开关控制 =====
+        const outputCanvas = document.getElementById('output-canvas');
+        const cameraToggle = document.getElementById('camera-toggle');
+        const cameraStatus = document.getElementById('camera-status');
+        let isCameraVisible = localStorage.getItem('cameraVisible') !== 'false'; // 默认开启
+        
+        // 初始化镜头状态
+        function initCameraVisibility() {
+            if (!isCameraVisible) {
+                outputCanvas.classList.add('hidden');
+                cameraToggle.classList.add('hidden');
+            }
+        }
+                // ===== 底部菜单收缩/展开交互 =====
+        const bottomMenu = document.getElementById('bottom-menu');
+        let menuCollapseTimeout = null;
+        
+        // 展开菜单
+        function expandMenu() {
+            if (menuCollapseTimeout) {
+                clearTimeout(menuCollapseTimeout);
+            }
+            if (bottomMenu) {
+                bottomMenu.classList.add('expanded');
+            }
+        }
+        
+        // 收起菜单
+        function collapseMenu() {
+            menuCollapseTimeout = setTimeout(() => {
+                if (bottomMenu) {
+                    bottomMenu.classList.remove('expanded');
+                }
+            }, 300); // 300ms 延迟后收起
+        }
+        
+        // 菜单区域hover 事件
+        if (bottomMenu) {
+            bottomMenu.addEventListener('mouseenter', () => {
+                expandMenu();
+            });
+            
+            bottomMenu.addEventListener('mouseleave', () => {
+                collapseMenu();
+            });
+            
+            // 点击也可以展开（移动端友好）
+            bottomMenu.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (bottomMenu.classList.contains('expanded')) {
+                    collapseMenu();
+                } else {
+                    expandMenu();
+                }
+            });
+        }
+        
+        // 点击页面其他地方收起菜单
+        document.addEventListener('click', () => {
+            collapseMenu();
+        });
+        // 切换镜头显示/隐藏
+        function toggleCamera() {
+            isCameraVisible = !isCameraVisible;
+            
+            if (isCameraVisible) {
+                // 显示镜头
+                outputCanvas.classList.remove('hidden');
+                cameraToggle.classList.remove('hidden');
+                showToast('镜头预览已开启');
+            } else {
+                // 隐藏镜头
+                outputCanvas.classList.add('hidden');
+                cameraToggle.classList.add('hidden');
+                showToast('镜头预览已关闭');
+            }
+            
+            // 保存到本地存储
+            localStorage.setItem('cameraVisible', String(isCameraVisible));
+        }
+        
+        // 绑定事件监听器
+        if (cameraToggle) {
+            cameraToggle.addEventListener('click', (e) => {
+                e.stopPropagation(); // 防止冒泡导致其他面板关闭
+                toggleCamera();
+            });
+        }
+        
+        // 页面加载时初始化镜头状态
+        initCameraVisibility();
+        // 从头播放音乐
+        function playMusicFromStart() {
+            if (!bgMusic) return;
+            bgMusic.currentTime = 0; // 重置到开头
+            bgMusic.volume = 1.0; // 使用系统音量
+            bgMusic.play().then(() => {
+                isMusicPlaying = true;
+                musicInitialized = true;
+                updateMusicIcon();
+            }).catch(err => {
+                console.log('音乐自动播放被阻止:', err);
+                musicInitialized = false;
+            });
+        }
+        
+        // 切换音乐播放/暂停
+function toggleMusicPlayback() {
+    if (!bgMusic) return;
+    
+    try {
+        if (isMusicPlaying) {
+            bgMusic.pause();
+            bgMusic.currentTime = 0;
+            isMusicPlaying = false;
+        } else {
+            bgMusic.currentTime = 0;
+            bgMusic.play().then(() => {
+                isMusicPlaying = true;
+                musicInitialized = true;
+            }).catch(err => {
+                console.warn('音乐播放失败:', err);
+                showToast("🎵 音乐播放失败", 3000);
+            });
+        }
+        updateMusicIcon();
+    } catch (err) {
+        console.error('音乐切换异常:', err);
+    }
+}
+        
+        // 更新音乐图标状态
+function updateMusicIcon() {
+    if (!musicToggle) return;
+    
+    if (isMusicPlaying) {
+        musicToggle.classList.add('playing');
+        musicToggle.title = '点击暂停';
+    } else {
+        musicToggle.classList.remove('playing');
+        musicToggle.title = '点击播放';
+    }
+}
+
+                function initDefaultImageHistory() {
+            const history = JSON.parse(localStorage.getItem('particleHistory') || '[]');
+            // 检查是否已存在默认图片
+            const hasDefault = history.some(r => r.id === DEFAULT_IMAGE_ID);
+            if (!hasDefault) {
+                history.unshift({
+                    id: DEFAULT_IMAGE_ID,
+                    name: '(´▽`ʃ♡ƪ)',
+                    data: imageURL,
+                    time: '天天开心',
+                    isDefault: true
+                });
+                localStorage.setItem('particleHistory', JSON.stringify(history));
+            }
+        }
+
+                function loadImageAndCreateParticles(imgPath, fileName = '') {
+            const loader = new THREE.TextureLoader();
+            loader.load(imgPath, (texture) => {
+                const img = texture.image;
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                canvas.width = img.width; canvas.height = img.height;
+                ctx.drawImage(img, 0, 0);
+                const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        
+                // 计算有效像素数（可见像素）
+                particleCount = 0;
+                for (let i = 3; i < imgData.length; i += 4) {
+                    if (imgData[i] > 0) particleCount++;
+                }
+        
+                // 计算适配全屏的比例 (占据 90% 屏幕)
+                const fovRad = (camera.fov * Math.PI) / 180;
+                const h = 2 * Math.tan(fovRad / 2) * camera.position.z;
+                const w = h * camera.aspect;
+                const scale = Math.min((w * 0.9) / img.width, (h * 0.9) / img.height);
+        
+                                if (particles) {
+                    scene.remove(particles);
+                }
+                createParticles(imgData, img.width, img.height, scale);
+                
+                // 显示预览图片
+                // 更新预览图（统一管理）
+                previewImg.src = imgPath;
+                imagePreview.style.display = 'block';
+                uploadInfo.innerText = fileName || '';
+                uploadInfo.style.color = '#888';             if (!isCustomImage) {
+                    uploadInfo.innerText = "20岁生日快乐 馨元";
+                    uploadInfo.style.cssText = `
+    font-size: 15px;
+    font-weight: 300;
+    color: rgba(255, 255, 255, 0.9);
+    letter-spacing: 6px;
+    text-transform: uppercase;
+    opacity: 0;
+    animation: apple-fade-in 0.8s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    animation-delay: 0.3s;
+`;
+                }
+                
+                animate();
+            }, undefined, (err) => {
+                loadingText.innerText = "错误：无法加载图片";
+                                const loadingText = document.getElementById('loading-text');
+                if (loadingText) {
+                    loadingText.style.color = "red";
+                }
+            });
+        }
+
+        function createParticles(imgData, w, h, scale) {
+            geometry = new THREE.BufferGeometry();
+            const pos = new Float32Array(particleCount * 3);
+            const target = new Float32Array(particleCount * 3);
+            const initial = new Float32Array(particleCount * 3);
+            const colors = new Float32Array(particleCount * 3);
+
+            let pi = 0;
+            for (let y = 0; y < h; y++) {
+                for (let x = 0; x < w; x++) {
+                    const idx = (y * w + x) * 4;
+                    if (imgData[idx + 3] === 0) continue; // 透明不生成
+
+                    target[pi * 3] = (x - w / 2) * scale;
+                    target[pi * 3 + 1] = -(y - h / 2) * scale;
+                    target[pi * 3 + 2] = 0;
+
+                    // 开局随意分布，不成形
+                    const spread = Math.max(w, h) * scale * 2;
+                    initial[pi * 3] = (Math.random() - 0.5) * spread;
+                    initial[pi * 3 + 1] = (Math.random() - 0.5) * spread;
+                    initial[pi * 3 + 2] = (Math.random() - 0.5) * spread;
+
+                    pos[pi * 3] = initial[pi * 3];
+                    pos[pi * 3 + 1] = initial[pi * 3 + 1];
+                    pos[pi * 3 + 2] = initial[pi * 3 + 2];
+
+                    colors[pi * 3] = imgData[idx] / 255;
+                    colors[pi * 3 + 1] = imgData[idx + 1] / 255;
+                    colors[pi * 3 + 2] = imgData[idx + 2] / 255;
+                    pi++;
+                }
+            }
+
+            // 重新计算 particleCount 以防不一致
+            particleCount = pi;
+
+            geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+            geometry.userData = { initial, target };
+
+            const material = new THREE.PointsMaterial({ size: Math.max(1, 12 * (20000 / particleCount)), vertexColors: true, transparent: true, opacity: 0.95 });
+            particles = new THREE.Points(geometry, material);
+            scene.add(particles);
+        }
+
+        /**
+         * 2. 动画过渡函数
+         */
+        function transformTo(assembled) {
+            if (isAssembled === assembled) return;
+            isAssembled = assembled;
+
+            const dest = isAssembled ? geometry.userData.target : geometry.userData.initial;
+            const posAttr = geometry.attributes.position;
+
+            // 位置过渡
+            new TWEEN.Tween(posAttr.array)
+                .to(dest, 1500)
+                .easing(TWEEN.Easing.Quartic.InOut)
+                .onUpdate(() => { posAttr.needsUpdate = true; })
+                .start();
+
+            // 聚合时平滑回正旋转
+            if (isAssembled) {
+                new TWEEN.Tween(particles.rotation)
+                    .to({ x: 0, y: 0, z: 0 }, 1000)
+                    .easing(TWEEN.Easing.Quadratic.Out)
+                    .start();
+            }
+        }
+
+        /**
+         * 3. MediaPipe 手势处理
+         */
+                function onResults(results) {
+            canvasCtx.save();
+            canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+            canvasCtx.drawImage(results.image, 0, 0, canvasElement.width, canvasElement.height);
+        
+            let currentState = null;
+        
+            if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                const hand = results.multiHandLandmarks[0];
+                const distTip = Math.hypot(hand[12].x - hand[0].x, hand[12].y - hand[0].y);
+                const distJoint = Math.hypot(hand[10].x - hand[0].x, hand[10].y - hand[0].y);
+        
+                if (distTip < distJoint) {
+                    currentState = "fist";
+                    gestureText.innerText = "检测到：握拳(聚合中)";
+                    gestureText.style.color = "#ff4444";
+                    transformTo(true);
+                } else {
+                    currentState = "open";
+                    gestureText.innerText = "检测到：张开(散开中)";
+                    gestureText.style.color = "#00ffcc";
+                    transformTo(false);
+                }
+            } else {
+                currentState = "none";
+                gestureText.innerText = "未检测到手部";
+                gestureText.style.color = "#888";
+            }
+            
+            // 只在状态变化时才打印日志（可选优化）
+            if (currentState !== lastGestureState) {
+                console.log('手势状态变更:', currentState);
+                lastGestureState = currentState;
+            }
+            
+            canvasCtx.restore();
+        }
+
+        // 初始化 Hands 实例
+        const hands = new Hands({
+            locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+        });
+
+        hands.setOptions({
+            maxNumHands: 1,
+            modelComplexity: 1,
+            minDetectionConfidence: 0.6,
+            minTrackingConfidence: 0.6
+        });
+        hands.onResults(onResults);
+        let lastGestureState = null; // 用于跟踪上一次的手势状态
+        
+        // 启动摄像头
+        const cameraMP = new Camera(videoElement, {
+            onFrame: async () => {
+                await hands.send({ image: videoElement });
+            },
+            width: 640,
+            height: 480
+        });
+
+        let prevFrameTime = 0;
+
+        /**
+         * 4. 渲染循环
+         */
+        function animate(time) {
+            requestAnimationFrame(animate);
+
+            if (time - prevFrameTime < 16) return; // 60fps 上限
+            prevFrameTime = time;
+
+            TWEEN.update(time);
+            if (particles && !isAssembled) {
+                particles.rotation.y += 0.0015;
+                particles.rotation.x += 0.0005;
+            }
+            renderer.render(scene, camera);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // 上传图片处理
+        uploadBtn.addEventListener('click', () => {
+            uploadInput.click();
+        });
+
+        // 历史记录管理
+                function saveToHistory(imageData, fileName) {
+            const history = JSON.parse(localStorage.getItem('particleHistory') || '[]');
+            const newRecord = {
+                id: Date.now(),
+                name: fileName,
+                data: imageData,
+                time: new Date().toLocaleString('zh-CN')
+            };
+            
+            // 预估添加后的大小 (Base64 约 1.33 倍)
+            const estimatedSize = JSON.stringify(history).length + imageData.length * 1.33;
+            const maxStorage = 10 * 1024 * 1024; // 10MB
+            
+            if (estimatedSize > maxStorage) {
+                showToast("存储空间已满", 8000, true);
+                return false; // 返回false表示失败
+            }
+            
+            history.unshift(newRecord);
+            try {
+                localStorage.setItem('particleHistory', JSON.stringify(history));
+                updateHistoryPanel();
+                return true;
+            } catch (e) {
+                if (e.name === 'QuotaExceededError' || e.code === 22) {
+                    showToast("存储空间已满", 8000, true);
+                    history.shift();
+                    return false;
+                }
+                throw e;
+            }
+        }
+        function updateHistoryPanel() {
+            const history = JSON.parse(localStorage.getItem('particleHistory') || '[]');
+            historyList.innerHTML = '';
+            
+            if (history.length === 0) {
+                historyEmpty.style.display = 'block';
+                return;
+            }
+            historyEmpty.style.display = 'none';
+
+            history.forEach((record) => {
+                const item = document.createElement('div');
+                item.className = 'history-item';
+                item.innerHTML = `
+                    <div class="history-item-preview">
+                        <img src="${record.data}" alt="${record.name}">
+                    </div>
+                    <div class="history-item-info">
+                        <div>${record.name}</div>
+                        <div style="color: #666; font-size: 10px;">${record.time}</div>
+                    </div>
+                    <div class="history-item-delete" title="删除此记录" ${record.isDefault ? 'style="display:none;"' : ''}>✕</div>
+                `;
+
+                                // 整个卡片都可以点击切换
+                item.addEventListener('click', (e) => {
+                    // 如果点击的是删除按钮，不触发切换
+                    if (e.target.closest('.history-item-delete')) {
+                        return;
+                    }
+                    loadHistoryImage(record);
+                });
+
+                const deleteBtn = item.querySelector('.history-item-delete');
+                if (!record.isDefault) {
+                    deleteBtn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        deleteHistoryRecord(record.id);
+                    });
+                }
+
+                historyList.appendChild(item);
+            });
+        }
+
+                           function loadHistoryImage(record) {
+                    try {
+                        if (!record || !record.data) {
+                            showToast("❌ 历史记录数据损坏", 4000);
+                            return;
+                        }
+                        
+                // 更新预览图（统一管理）
+                imageURL = record.data;
+                isCustomImage = true;
+                previewImg.src = imageURL;
+                imagePreview.style.display = 'block';
+                uploadInfo.innerText = record.name || '历史图片';
+                uploadInfo.style.color = '#888'; 
+
+                // 如果是默认图片，显示特殊文本和样式
+                        if (record.isDefault) {
+                    uploadInfo.innerText = "20 岁生日快乐 馨元";
+                    uploadInfo.style.cssText = `
+                        font-size: 15px;
+                        font-weight: 300;
+                        color: rgba(255, 255, 255, 0.9);
+                        letter-spacing: 6px;
+                        text-transform: uppercase;
+                        opacity: 0;
+                        animation: apple-fade-in 0.8s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+                        animation-delay: 0.3s;
+                    `;
+                        } else {
+                    uploadInfo.innerText = `${record.name || '未知图片'}`;
+                    uploadInfo.style.color = '#888';
+                        }
+                        
+                        historyPanel.style.display = 'none';
+                        
+                        transformTo(false);
+                        setTimeout(() => {
+                    loadImageAndCreateParticles(imageURL);
+                        }, 500);
+                    } catch (err) {
+                console.error('加载历史图片失败:', err);
+                showToast("❌ 加载失败：" + err.message, 5000);
+                    }
+                }
+
+                function deleteHistoryRecord(recordId) {
+            // 防止删除默认图片
+            if (recordId === DEFAULT_IMAGE_ID) {
+                showToast("⚠️ 默认图片不可删除", 3000);
+                return;
+            }
+            
+            try {
+                const history = JSON.parse(localStorage.getItem('particleHistory') || '[]');
+                const filtered = history.filter(r => r.id !== recordId);
+                localStorage.setItem('particleHistory', JSON.stringify(filtered));
+                updateHistoryPanel();
+                showToast("✅ 已删除记录");
+            } catch (err) {
+                console.error('删除历史记录失败:', err);
+                showToast("❌ 删除失败：" + err.message, 4000);
+            }
+        }
+
+        // 清空所有历史记录
+        historyClearAllBtn.addEventListener('click', () => {
+            if (confirm('确定要清空所有历史记录吗？')) {
+                // 保留默认图片，删除其他记录
+                const history = JSON.parse(localStorage.getItem('particleHistory') || '[]');
+                const filtered = history.filter(r => r.isDefault);
+                localStorage.setItem('particleHistory', JSON.stringify(filtered));
+                updateHistoryPanel();
+                
+                // 回到默认图片
+                imageURL = 'image.png';
+                isCustomImage = false;
+                uploadInfo.innerText = '准备就绪';
+                uploadInfo.style.color = '#888';
+                uploadInput.value = '';
+                historyPanel.style.display = 'none';
+                
+                transformTo(false);
+                setTimeout(() => {
+                    loadImageAndCreateParticles(imageURL);
+                }, 500);
+            }
+        });
+
+                // 历史记录按钮
+        historyBtn.addEventListener('click', (e) => {
+            e.stopPropagation(); // 阻止事件冒泡到document
+            historyPanel.style.display = historyPanel.style.display === 'none' ? 'block' : 'none';
+            updateHistoryPanel();
+        });
+
+        // 点击外部关闭历史面板
+        document.addEventListener('click', (e) => {
+            if (!historyPanel.contains(e.target) && e.target !== historyBtn) {
+                historyPanel.style.display = 'none';
+            }
+        });
+        
+        // 音乐控制按钮事件
+        musicToggle.addEventListener('click', () => {
+            toggleMusicPlayback();
+        });
+
+                        uploadInput.addEventListener('change', (e) => {
+                    const file = e.target.files[0];
+                    if (!file) return;
+                
+            // 前置检查：文件大小(假设图片压缩后最多 2MB)
+                    const maxFileSize = 2 * 1024 * 1024;
+                    if (file.size > maxFileSize) {
+                showToast("文件过大，请选择 2MB 以内的图片", 5000, true);
+                uploadInput.value = ''; // 清空输入
+                        return;
+                    }
+                
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                imageURL = event.target.result;
+                isCustomImage = true;
+                // 更新预览图（统一管理）
+                previewImg.src = imageURL;
+                imagePreview.style.display = 'block';
+                uploadInfo.innerText = file.name;
+                uploadInfo.style.color = '#888';
+
+                // 保存到历史 (检查容量)
+                const saved = saveToHistory(imageURL, file.name);
+                if (!saved) {
+                    // 内存已满，终止上传流程并隐藏预览
+                    imagePreview.style.display = 'none';
+                    previewImg.src = '';
+                    uploadInfo.innerText = '存储空间已满';
+                    uploadInfo.style.color = '#ff453a';
+                    showToast("存储空间已满，无法保存历史记录", 5000, true);
+                    uploadInput.value = '';
+                    return;
+                }                
+
+                showToast("上传成功~", 3000);
+                        transformTo(false);
+                        setTimeout(() => {
+                            loadImageAndCreateParticles(imageURL);
+                        }, 500);
+                    };
+                    
+                    reader.onerror = () => {
+                        showToast("文件读取失败", 5000, true);
+                        uploadInput.value = '';
+                    };
+                    
+                    reader.readAsDataURL(file);
+                });
+
+        // 启动系统
+initThree();
+cameraMP.start().then(() => {
+    showToast("摄像头已连接");
+}).catch(err => {
+    showToast("摄像头启动失败，请检查权限");
+        const loadingText = document.getElementById('loading-text');
+    if (loadingText) {
+        loadingText.style.color = "red";
+    }
+});
+    </script>
+</body>
+</html>
